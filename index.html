@@ -568,6 +568,7 @@ body.pres{padding-left:0}body.pres .mods{display:none!important}
 #v-traslados #plTrasS>summary b{font-size:16px}
 body.solo-tras #side,body.solo-tras #ask,body.solo-tras #fbUniL,body.solo-tras .skuq,body.solo-tras #btnPres,body.solo-tras #btnHelp,body.solo-tras .gfl:has(#gUni),body.solo-tras .pais-sel{display:none!important}
 @media (min-width:1000px){body.solo-tras{padding-left:0!important}}
+body.solo-tras .view:not(#v-traslados),body.solo-tras #tabs{display:none!important}
 #v-traslados .tr-top{margin:0 0 14px;padding:14px 16px}#v-traslados .tr-top .tr-fl{margin:0 0 10px}#v-traslados .tr-fl .tr-clr{align-self:flex-end;height:36px;white-space:nowrap}#v-traslados .tr-top .tr-an{margin:0}
 /* Ficha de casa */
 .cf{display:flex;flex-direction:column;gap:14px}.cf:empty{display:none}
@@ -3923,11 +3924,11 @@ function renderTrasS(){
   { const n_ = $('#trasN'); if (n_) n_.textContent = all.length ? units(all.length) : ''; const s_ = $('#trasSub'); if (s_) s_.textContent = `${units(tp.length)} traslados con los filtros de arriba${dS.value || hS.value ? ' y las tiendas elegidas' : ''}${mS.value ? ` · motivo ${mLab(mS.value).toLowerCase()}` : ''}${TR_SKU.size ? ` y ${units(TR_SKU.size)} SKU elegidos` : ''}. Toca un SKU para ver su ficha.`; }
   $('#plTrasSK').innerHTML = `<span>Traslados<b>${units(tp.length)}</b></span><span>Unidades<b>${units(tp.reduce((a,t)=>a+t.q,0))}</b></span><span>Valor<b>${moneyK(tp.reduce((a,t)=>a+t.q*t.k.costo,0))}</b></span><span>Cubren agotados<b>${units(qb)}</b></span>`;
   const n = table($('#tTrasS'), [
-    {h:'Desde', k:'fr', cls:'t', x:t=>nm(t.from), v:t=>sucShort(t.from), f:t=>`<b>${esc(sucShort(t.from))}</b><div class="mini">inv ${units(t.fromInv)} · vende ${units(t.fromV)}/mes</div>`},
-    {h:'Hacia', k:'to', cls:'t', x:t=>nm(t.to), v:t=>sucShort(t.to), f:t=>`<b>${esc(sucShort(t.to))}</b><div class="mini">inv ${units(t.toInv)} · vende ${units(t.toV)}/mes</div>`},
+    {h:'Desde', k:'fr', cls:'t', xs:[{h:'Cód. desde',x:t=>sucCod(nm(t.from))},{h:'Desde',x:t=>sucShortN(t.from)},{h:'Inv. desde (u)',x:t=>t.fromInv},{h:'Venta/mes desde (u)',x:t=>t.fromV}], v:t=>sucShort(t.from), f:t=>`<b>${esc(sucShort(t.from))}</b><div class="mini">inv ${units(t.fromInv)} · vende ${units(t.fromV)}/mes</div>`},
+    {h:'Hacia', k:'to', cls:'t', xs:[{h:'Cód. hacia',x:t=>sucCod(nm(t.to))},{h:'Hacia',x:t=>sucShortN(t.to)},{h:'Inv. hacia (u)',x:t=>t.toInv},{h:'Venta/mes hacia (u)',x:t=>t.toV}], v:t=>sucShort(t.to), f:t=>`<b>${esc(sucShort(t.to))}</b><div class="mini">inv ${units(t.toInv)} · vende ${units(t.toV)}/mes</div>`},
     {h:'SKU', k:'d', cls:'t w', xs:[{h:'Código',x:t=>t.k.cod},{h:'Descripción',x:t=>t.k.desc},{h:'Casa comercial',x:t=>t.k.casa}], v:t=>t.k.desc, f:t=>`<span class="desc">${esc(t.k.desc)}</span>${claTag(t.k.cod)}<div class="mini">${esc(t.k.cod)} · ${esc(t.k.casa)}</div>`},
     {h:'Unidad', k:'u', cls:'t', x:t=>UNAME[t.u], v:t=>t.u, f:t=>esc(t.u==='M' ? 'Melo & Cia' : 'Pet & Garden')},
-    {h:'Motivo', k:'m', cls:'t', x:t=>t.why, v:t=>t.why, f:t=>t.why==='quiebre' ? pill('crit','Agotado') : t.why==='bajo mínimo' ? pill('warn','Bajo mínimo') : pill('info', t.why)},
+    {h:'Motivo', k:'m', cls:'t', x:t=>mLab(t.why), v:t=>t.why, f:t=>t.why==='quiebre' ? pill('crit','Agotado') : t.why==='bajo mínimo' ? pill('warn','Bajo mínimo') : pill('info', t.why)},
     {h:'Trasladar (u)', k:'q', x:t=>t.q, v:t=>t.q, f:t=>`<b>${units(t.q)}</b>`},
     {h:'Valor al costo', k:'v', sort:true, x:t=>t.q*t.k.costo, v:t=>t.q*t.k.costo, f:t=>money(t.q*t.k.costo)},
   ], tp, stTrasS, t => openFicha(t.k));
@@ -5922,8 +5923,9 @@ function filterSummary(view){
     : view==='casas' ? [['Mostrar', sel('fAlerta')], ['Estado de la casa', sel('fCasaEstado')], ['Búsqueda', $('#fQ').value.trim()]]
     : view==='suc' ? [['Mostrar', sel('sAlerta')], ['Acción', $('#sAcc').value ? sel('sAcc') : ''], ['Datos', sucExample ? 'EJEMPLO, no reales' : '']]
     : view==='compcasa' ? [['Casa', compCasa], ['Mostrar', sel('cEstado')], ['Seguridad CEDI', PRM.u.C.ss+' días'], ['Horizonte', compParams.hz+' días']]
+    : view==='traslados' ? [['Zona', sel('trZona').replace(/\s*\([\d,.]+\)$/,'')], ['Desde', sel('trDesde')], ['Hacia', sel('trHacia')], ['Motivo', sel('trMot').replace(/\s*\([\d,.]+\)$/,'')], ['SKU', TR_SKU.size ? units(TR_SKU.size)+' elegidos' : '']]
     : view==='pedidos' ? [['Proveedores', ({EXTRANJERO:'Extranjeros', LOCAL:'Locales', '*':'Todos'})[compParams.tipo]], ['Seguridad CEDI', PRM.u.C.ss+' días'], ['Horizonte', compParams.hz+' días']] : [];
-  parts.unshift(['Periodo de ventas', vmRangeTxt()], ['Filtros', gFilTxt().join(' · ')]);
+  if (view==='traslados') parts.unshift(['Unidad', gFilTxt().join(' · ')]); else parts.unshift(['Periodo de ventas', vmRangeTxt()], ['Filtros', gFilTxt().join(' · ')]);
   const txt = parts.filter(p => p[1]).map(p => p.join(': ')).join(' · ');
   return txt || 'Sin filtros';
 }
@@ -5967,7 +5969,7 @@ async function tblDownload(el, fmt, msg){
     if (fmt==='xlsx' && typeof XLSX==='undefined') throw {code:'lib', message:'No se pudo cargar el generador de Excel.'};
     if (fmt==='pdf' && !(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable)) throw {code:'lib', message:'No se pudo cargar el generador de PDF.'};
     const data = fmt==='xlsx' ? buildXlsx(spec, meta) : buildPdf(spec, meta);
-    msg.textContent = 'Confirma la descarga en el aviso.';
+    msg.textContent = WEB ? 'Descargando…' : 'Confirma la descarga en el aviso.';
     await downloads.save({filename:`${title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\\/:*?"<>|·]/g,'-').replace(/\s+/g,'_').slice(0,80)}_${fechaISO}.${fmt}`, data});
     msg.textContent = 'Descargado.';
   } catch(e){
@@ -6012,7 +6014,7 @@ function buildPdf(spec, meta){
   const doc = new window.jspdf.jsPDF({orientation:'landscape', unit:'pt', format:'legal'});
   const W = doc.internal.pageSize.getWidth();
   doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(20,24,28);
-  doc.text(`Tablero Maestro Alimentos · ${spec.title}`, 28, 34);
+  doc.text(`${WEB ? 'Melo Pet & Garden' : 'Tablero Maestro Alimentos'} · ${spec.title}`, 28, 34);
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(77,83,88);
   doc.text(`${meta.fecha} · Filtros: ${meta.filtros}`, 28, 50, {maxWidth: W-56});
   let y = 64;
@@ -7961,7 +7963,7 @@ async function boot(){
   else if (uni==='C'){ show('gerencial'); }
   else show('gerencial');   // v206: el administrador abre siempre en el Resumen gerencial
 }
-if (WEB){ document.body.classList.add('solo-tras'); const g_ = $('#gateForm'); document.title = 'Traslados entre tiendas · Melo Pet & Garden'; g_.querySelector('h1').textContent = 'Traslados entre tiendas';
+if (WEB){ document.body.classList.add('solo-tras'); { const h_ = $('.brand-l h1'); if (h_ && h_.firstChild && h_.firstChild.nodeType===3) h_.firstChild.textContent = 'Traslados entre tiendas · Melo Pet & Garden'; } const g_ = $('#gateForm'); document.title = 'Traslados entre tiendas · Melo Pet & Garden'; g_.querySelector('h1').textContent = 'Traslados entre tiendas';
   g_.querySelector('p').textContent = 'Melo Pet & Garden. Ingresa con tu correo corporativo y la clave que te asignó el administrador.';
   $('#gUser').type = 'email'; $('#gUser').autocomplete = 'email'; $('#gUser').closest('label').firstChild.textContent = 'Correo corporativo'; }
 $('#gateForm').onsubmit = async e => {
