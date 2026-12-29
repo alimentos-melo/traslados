@@ -568,7 +568,7 @@ body.pres{padding-left:0}body.pres .mods{display:none!important}
 #v-traslados #plTrasS>summary b{font-size:16px}
 body.solo-tras #side,body.solo-tras #ask,body.solo-tras #fbUniL,body.solo-tras .skuq,body.solo-tras #btnPres,body.solo-tras #btnHelp,body.solo-tras .gfl:has(#gUni),body.solo-tras .pais-sel{display:none!important}
 @media (min-width:1000px){body.solo-tras{padding-left:0!important}}
-body.solo-tras .view:not(#v-traslados),body.solo-tras #tabs{display:none!important}
+body.solo-tras .view:not(#v-traslados),body.solo-tras #tabs,body.solo-tras #fbar label:has(#fbPre),body.solo-tras #gf .gf-x+.gf-h,body.solo-tras #gf .gf-pre,body.solo-tras #gf .gf-dt,body.solo-tras #gf .gf-note,body.solo-tras #gf .gf-h:has(+ .gfl #gUni),body.solo-tras #gf .gfl:has(#gZona),body.solo-tras #gf .gfl:has(#gSuc){display:none!important}
 #v-traslados .tr-top{margin:0 0 14px;padding:14px 16px}#v-traslados .tr-top .tr-fl{margin:0 0 10px}#v-traslados .tr-fl .tr-clr{align-self:flex-end;height:36px;white-space:nowrap}#v-traslados .tr-top .tr-an{margin:0}
 /* Ficha de casa */
 .cf{display:flex;flex-direction:column;gap:14px}.cf:empty{display:none}
@@ -5160,7 +5160,7 @@ function setG(patch){
 }
 for (const [id, k] of [['gDesde','desde'],['gHasta','hasta']]) $('#'+id).onchange = e => { const [lo, hi] = vdLim(), v = e.target.value || null; const dA = (G.hasta || hi).slice(0,4)+'-01-01'; setG({[k]: v && v !== (k==='desde' ? (G.hasta ? null : dA) : hi) ? v : null}); };
 $('#gPre').onchange = e => { const [lo, hi] = vdLim(), p = gPresets().find(x => x.k===e.target.value); if (!p) return; const gr = $('#vmGr'); if (gr && /^(3m|6m|12m|ano1)$/.test(p.k)) gr.value = 'm'; else if (gr && /^(ano|anoLY)$/.test(p.k) && gr.value==='d') gr.value = 's'; setG({desde: p.a, hasta: p.b}); };
-$('#gClear').onclick = () => setG({desde:null, hasta:null, ...Object.fromEntries(G_MS.map(k => [k, []]))});
+$('#gClear').onclick = () => setG({desde:null, hasta:null, ...Object.fromEntries(G_MS.map(k => [k, []])), ...(SOLO() ? {uni:['P']} : {})});   // Traslados web: la unidad queda fija
 // Panel de filtros plegable: al cerrarlo el contenido usa todo el ancho y los gráficos se redibujan
 function setGf(open){ if (open && $('#gfBox')) $('#gfBox').open = true; $('#layout').classList.toggle('gfo', !!open); $('#fbMore').setAttribute('aria-expanded', !!open); }   // v206: el panel abre como cajón sobre el contenido
 $('#gfClose').onclick = () => setGf(false); $('#gfOpen').onclick = () => setGf(true);
@@ -8336,12 +8336,12 @@ $('#gerProvP').addEventListener('toggle', () => { if ($('#gerProvP').open) try {
 /* ---------- Barra de filtros superior ---------- */
 function fbSync(){
   const uS = $('#fbUni'), pS = $('#fbPre'); if (!uS) return;
-  const perf = PERFIL(), mu = sGet('maestro-uni'), fix = perf!=='admin' && (mu==='M' || mu==='P');
-  uS.innerHTML = (fix ? '' : '<option value="">Grupo Melo</option>') + ['M','P'].filter(k => !fix || k===mu).map(k => `<option value="${k}">${esc(UNAME[k])}</option>`).join('') + (G.uni.length>1 ? '<option value="*">Varias unidades</option>' : '');
+  const perf = PERFIL(), mu = sGet('maestro-uni'), fix = SOLO() || (perf!=='admin' && (mu==='M' || mu==='P'));
+  uS.innerHTML = (fix ? '' : '<option value="">Grupo Melo</option>') + ['M','P'].filter(k => !fix || k===(SOLO() ? 'P' : mu)).map(k => `<option value="${k}">${esc(UNAME[k])}</option>`).join('') + (G.uni.length>1 ? '<option value="*">Varias unidades</option>' : '');
   uS.value = G.uni.length>1 ? '*' : (G.uni[0] || ''); uS.disabled = fix; uS.classList.toggle('on', !fix && G.uni.length>0);
   msPaint('casa'); msPaint('mar');
   pS.innerHTML = $('#gPre').innerHTML; pS.value = $('#gPre').value; pS.classList.toggle('on', $('#gPre').classList.contains('on'));
-  const n = G_MS.filter(k => G[k].length && !(fix && k==='uni')).length + (gDated() ? 1 : 0), b = $('#fbMore');
+  const n = G_MS.filter(k => G[k].length && !(fix && k==='uni')).length + (gDated() && !SOLO() ? 1 : 0), b = $('#fbMore');
   b.textContent = n ? `Más filtros · ${n} activos` : 'Más filtros'; b.classList.toggle('on', n>0); $('#fbClear').hidden = !n;
   const d = M0 && M0.data, vh_ = EMBED && EMBED.vd && EMBED.vd.hasta; $('#fbDate').textContent = d ? `Inventario al ${d.fechaInv || '–'}${vh_ ? ' · venta al ' + fDMY(vh_) : ''}` : '';
 }
