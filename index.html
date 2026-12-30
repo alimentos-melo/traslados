@@ -9147,6 +9147,19 @@ const askMarcaCasas = b => [...new Set(M0.skus.map(k => k.casa))].filter(c => b.
 const askMarcaSkus = b => { const cs = new Set(askMarcaCasas(b)); return M0.skus.filter(k => cs.has(k.casa) && (!b.p || b.p.includes(askFirstW(k)))); };
 function askMarcas(q){ const t = ' '+askNorm(q).replace(/[^A-Z0-9' -]/g, ' ').replace(/\s+/g, ' ')+' ', t2 = t.replace(/[\s'-]/g, '');
   return MARCAS.filter(b => b.m.some(n => { const x = askNorm(n); return t.includes(' '+x+' ') || (x.length>=6 && t2.includes(x.replace(/[\s'-]/g, ''))); })); }
+// Cobertura de la marca por tienda (DIEGO 30.12.2026: "¿qué tiendas aún no tienen Hill's o están en su mayoría agotadas?")
+function askMarcaTiendas(ks){ return askFull(() => { const sm = sucModel(); if (!sm) return null; const ri = new Set(ks.map(k => k.ri)), out = [];
+  for (const st of sm.stores){ if (!st.u || sucOff(st.name)) continue; let inv = 0, v = 0, con = 0, act = 0, ago = []; 
+    for (const it of st.items){ if (!ri.has(it.k.ri)) continue; inv += Math.max(0, it.inv); v += it.v||0; if (it.inv>0) con++;
+      if (it.v>0 && String(it.k.estatus||'').toUpperCase()==='ACTIVO'){ act++; if (!(it.inv>0)) ago.push({cod:it.k.cod, desc:it.k.desc, venta_mensual_u:it.v}); } }
+    ago.sort((x,y) => y.venta_mensual_u-x.venta_mensual_u);
+    out.push({sucursal:st.name, unidad:askU[st.u], zona:gZonaOf(st.name), skus_con_inventario:con, inventario_u:askR0(inv), venta_mensual_u:askR0(v), skus_con_venta:act, skus_agotados:ago.length,
+      pct_agotados:act ? Math.round(ago.length/act*100) : null, agotados:ago.slice(0,2)}); }
+  const sin = out.filter(x => x.inventario_u<=0), may = out.filter(x => x.inventario_u>0 && x.skus_con_venta>0 && x.skus_agotados/x.skus_con_venta>=0.5);
+  const res = (L, u) => L.filter(x => x.unidad===u).map(x => x.sucursal);
+  return {nota:'Agotado = SKU activo con venta mensual en la tienda e inventario 0. por_tienda trae hasta 30 tiendas, primero las más agotadas. "Mayoría agotados" = la mitad o más de los SKU de la marca que la tienda vende están agotados.',
+    tiendas_sin_inventario_de_la_marca:{MeloCia:res(sin,askU.M), PetGarden:res(sin,askU.P)}, tiendas_mayoria_agotados:may.sort((x,y) => y.pct_agotados-x.pct_agotados).map(x => ({sucursal:x.sucursal, unidad:x.unidad, skus_agotados:x.skus_agotados, skus_con_venta:x.skus_con_venta, pct_agotados:x.pct_agotados})),
+    por_tienda:out.filter(x => x.inventario_u>0 || x.venta_mensual_u>0).sort((x,y) => (y.pct_agotados||0)-(x.pct_agotados||0) || x.inventario_u-y.inventario_u).slice(0,30)}; }); }
 function askMarcaRes(b){
   const ks = askMarcaSkus(b), cs = askMarcaCasas(b), S_ = f => ks.reduce((s_,k) => s_+f(k), 0);
   const inv$ = S_(k => k.inv$), v$ = S_(k => k.v$), inv = {C:S_(k => k.inv.C), M:S_(k => k.inv.M), P:S_(k => k.inv.P)};
@@ -9159,7 +9172,7 @@ function askMarcaRes(b){
   return {marca:nm, representada_por:cs, es_toda_la_casa:allCasa, skus:ks.length, inventario_u:{CEDI:inv.C, MeloCia:inv.M, PetGarden:inv.P, GrupoMelo:inv.C+inv.M+inv.P},
     inventario_usd:askR0(inv$), venta_mensual_u:{MeloCia:S_(k => k.v.M), PetGarden:S_(k => k.v.P), GrupoMelo:S_(k => k.v.C)}, venta_mensual_costo_usd:askR0(v$), venta_mensual_precio_usd:askR0(S_(k => k.vPub)),
     meses_GrupoMelo:askR1(v$>0 ? inv$/v$ : (inv$>0 ? Infinity : 0)), skus_requieren_pedido:ks.filter(k => k.flags.includes('COMPRA')).length, quiebres:ks.filter(k => k.flags.includes('QUIEBRE')).length,
-    venta_por_mes:men, skus_mayor_inventario:ks.slice().sort((x,y) => y.inv$-x.inv$).slice(0,15).map(k => askSku(k, false))};
+    cobertura_tiendas:askMarcaTiendas(ks), venta_por_mes:men, skus_mayor_inventario:ks.slice().sort((x,y) => y.inv$-x.inv$).slice(0,15).map(k => askSku(k, false))};
 }
 // Especie del maestro a partir de lo que escribe el usuario ("perro", "gatos", "aves"…)
 const askEsp = t => { if (!t) return null; const n = askNorm(t).replace(/S$/, ''); const L = [...new Set(M0.skus.map(k => k.esp).filter(Boolean))];
@@ -9191,7 +9204,7 @@ const ASK_TOOLS = [
       if (sel.length===1) askHit('sku', 'ficha del SKU '+sel[0].cod, () => { $('#askP').hidden = true; openFicha(sel[0]); });
       else askHit('sku', 'SKU encontrados', () => askGoTo({sku:sel.map(k => k.cod)}, 'sku'));
       return {encontrados:r.length, skus:sel.map(k => askSku(k, r.length<=3))}; }},
-  {name:'marca', description:'Resumen de una marca (por ejemplo NutriSource, Pro Plan, Hill\'s): casa comercial que la representa, inventario, venta mensual, meses, venta por mes y SKU. Usar cuando la pregunta nombra una marca.',
+  {name:'marca', description:'Resumen de una marca (por ejemplo NutriSource, Pro Plan, Hill\'s): casa comercial que la representa, inventario, venta mensual, meses, venta por mes y SKU, y cobertura_tiendas: tiendas sin inventario de la marca, tiendas con la mayoría de sus SKU agotados y el detalle por tienda (SKU con inventario, agotados, u/mes). Usar cuando la pregunta nombra una marca, también para "qué tiendas no tienen" o "dónde está agotada" una marca.',
     inputSchema:{type:'object', properties:{nombre:{type:'string'}}, required:['nombre']},
     execute: ({nombre}) => { askNote('Buscando la marca…'); const bs = askMarcas(String(nombre||'')); if (!bs.length) return {encontrada:false, marcas_conocidas:MARCAS.map(b => b.m[0])}; return {marcas:bs.map(askMarcaRes)}; }},
   {name:'casa_comercial', description:'Resumen de una casa comercial (proveedor): inventario y meses por unidad, estado contra meta, alertas, pedido sugerido en Compras y sus SKU con más inventario.',
